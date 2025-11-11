@@ -20,6 +20,7 @@ def lambda_handler(event, context):
     else:
         return {
             'statusCode': 400,
+            'headers': {'Access-Control-Allow-Origin': '*'},
             'body': json.dumps('Invalid HTTP Method')
         }
 
@@ -37,16 +38,19 @@ def create_task(event):
         table.put_item(Item=body)
         return {
             'statusCode': 200,
+            'headers': {'Access-Control-Allow-Origin': '*'},
             'body': json.dumps('Task created successfully')
         }
     except (json.JSONDecodeError, ValueError) as e:
         return {
             'statusCode': 400,
+            'headers': {'Access-Control-Allow-Origin': '*'},
             'body': json.dumps({'error': str(e)})
         }
     except ClientError as e:
         return {
             'statusCode': 400,
+            'headers': {'Access-Control-Allow-Origin': '*'},
             'body': json.dumps({'error': e.response['Error']['Message']})
         }
 
@@ -61,12 +65,14 @@ def get_task(event):
             response = table.scan()
             return {
                 'statusCode': 200,
+                'headers': {'Access-Control-Allow-Origin': '*'},
                 'body': json.dumps(response['Items'])
             }
 
         if not task_id:
             return {
                 'statusCode': 400,
+                'headers': {'Access-Control-Allow-Origin': '*'},
                 'body': json.dumps('TaskID is required')
             }
 
@@ -74,16 +80,19 @@ def get_task(event):
         if 'Item' in response:
             return {
                 'statusCode': 200,
+                'headers': {'Access-Control-Allow-Origin': '*'},
                 'body': json.dumps(response['Item'])
             }
         else:
             return {
                 'statusCode': 404,
+                'headers': {'Access-Control-Allow-Origin': '*'},
                 'body': json.dumps('Task not found')
             }
     except ClientError as e:
         return {
             'statusCode': 400,
+            'headers': {'Access-Control-Allow-Origin': '*'},
             'body': json.dumps({'error': e.response['Error']['Message']})
         }
 
@@ -98,6 +107,8 @@ def update_task(event):
         task_id = body.get('TaskID')
         if not task_id:
             raise ValueError("TaskID is required")
+        if not all(k in body for k in ['TaskName', 'TaskDescription', 'TaskStatus']):
+            raise ValueError("TaskName, TaskDescription, and TaskStatus are required")
 
         update_expression = 'SET TaskName = :name, TaskDescription = :desc, TaskStatus = :status'
         expression_values = {
@@ -113,16 +124,19 @@ def update_task(event):
         )
         return {
             'statusCode': 200,
+            'headers': {'Access-Control-Allow-Origin': '*'},
             'body': json.dumps('Task updated successfully')
         }
     except (json.JSONDecodeError, ValueError) as e:
         return {
             'statusCode': 400,
+            'headers': {'Access-Control-Allow-Origin': '*'},
             'body': json.dumps({'error': str(e)})
         }
     except ClientError as e:
         return {
             'statusCode': 400,
+            'headers': {'Access-Control-Allow-Origin': '*'},
             'body': json.dumps({'error': e.response['Error']['Message']})
         }
 
@@ -131,6 +145,7 @@ def delete_task(event):
     if not task_id:
         return {
             'statusCode': 400,
+            'headers': {'Access-Control-Allow-Origin': '*'},
             'body': json.dumps('TaskID is required')
         }
 
@@ -138,10 +153,12 @@ def delete_task(event):
         table.delete_item(Key={'TaskID': task_id})
         return {
             'statusCode': 200,
+            'headers': {'Access-Control-Allow-Origin': '*'},
             'body': json.dumps('Task deleted successfully')
         }
     except ClientError as e:
         return {
             'statusCode': 400,
+            'headers': {'Access-Control-Allow-Origin': '*'},
             'body': json.dumps({'error': e.response['Error']['Message']})
         }

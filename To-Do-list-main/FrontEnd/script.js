@@ -1,4 +1,4 @@
-const apiUrl = "https://cjab2nkr04.execute-api.us-east-1.amazonaws.com/Prod";
+const apiUrl = "https://3rg9on8zxk.execute-api.us-east-1.amazonaws.com/Prod/tasks";
 
 //Function to add a new task
 function addTask() {
@@ -49,10 +49,8 @@ function addTask() {
                 })
                 .then(data => {
                     console.log("Task added successfully:", data);
-                    taskInput.value = ''; 
-                    if (document.getElementById('task-table').style.display === 'table') {
-                        getAllTasks(); 
-                    }
+                    taskInput.value = '';
+                    getAllTasks();
                     displayConfirmationMessage();
                 })
                 .catch(error => {
@@ -95,11 +93,20 @@ function displayConfirmationMessage() {
     confirmationMessage.style.display = 'block';
     setTimeout(() => {
         confirmationMessage.style.display = 'none';
-    }, 3000); 
+    }, 3000);
 }
+
+// Auto-load tasks on page load
+window.addEventListener('DOMContentLoaded', () => {
+    console.log('TaskFlow app loaded successfully!');
+});
 
 // Function to delete a task and remove it from the DOM
 function deleteTask(taskID) {
+    if (!confirm(`Are you sure you want to delete task ${taskID}?`)) {
+        return;
+    }
+    
     fetch(`${apiUrl}?TaskID=${taskID}`, {
         method: "DELETE",
         headers: {
@@ -109,13 +116,12 @@ function deleteTask(taskID) {
     .then(response => response.json())
     .then(data => {
         console.log("Task deleted successfully:", data);
-        removeTaskFromDOM(taskID);
-        if (document.getElementById('task-table').style.display === 'table') {
-            getAllTasks();
-        }
+        getAllTasks();
+        alert(`Task ${taskID} deleted successfully!`);
     })
     .catch(error => {
         console.error("Error deleting task:", error);
+        alert("Failed to delete task. Please try again.");
     });
 }
 
@@ -142,24 +148,28 @@ function deleteTaskById() {
 
 // Function to get all tasks from the database and display them in a table
 function getAllTasks() {
-    document.getElementById('task-table').style.display = 'table';
-    const cacheBuster = new Date().getTime(); // Unique timestamp to avoid caching
+    const cacheBuster = new Date().getTime();
+    
     fetch(`${apiUrl}?TaskID=all&cb=${cacheBuster}`, {
             method: "GET",
             headers: {
                 "Content-Type": "application/json"
             }
     })
-    .then(response => response.json())
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        return response.json();
+    })
     .then(data => {
         if (data.body) {
             data = JSON.parse(data.body);
         }
-        console.log("All Tasks:", data);
         displayTasksInTable(data);
     })
     .catch(error => {
-        console.error("Error fetching all tasks:", error);
+        console.error("Error fetching tasks:", error);
         alert("Failed to fetch tasks. Please try again.");
     });
 }
@@ -167,17 +177,30 @@ function getAllTasks() {
 // Function to display tasks in a table
 function displayTasksInTable(tasks) {
     const tableBody = document.getElementById('task-table-body');
-    tableBody.innerHTML = ''; // Clear existing rows
+    tableBody.innerHTML = '';
+
+    if (!tasks || tasks.length === 0) {
+        tableBody.innerHTML = `
+            <tr class="empty-state">
+                <td colspan="5">
+                    <i class="fas fa-inbox"></i>
+                    <p>No tasks found. Add your first task to get started!</p>
+                </td>
+            </tr>
+        `;
+        return;
+    }
 
     tasks.forEach(task => {
         const row = document.createElement('tr');
+        row.setAttribute('data-task-id', task.TaskID);
 
         const cellId = document.createElement('td');
         cellId.textContent = task.TaskID;
         row.appendChild(cellId);
 
         const cellName = document.createElement('td');
-        cellName.textContent = task.TaskName;
+        cellName.innerHTML = `<strong>${task.TaskName}</strong>`;
         row.appendChild(cellName);
 
         const cellDescription = document.createElement('td');
@@ -185,15 +208,26 @@ function displayTasksInTable(tasks) {
         row.appendChild(cellDescription);
 
         const cellStatus = document.createElement('td');
-        cellStatus.textContent = task.TaskStatus;
+        const statusClass = getStatusClass(task.TaskStatus);
+        cellStatus.innerHTML = `<span class="status-badge ${statusClass}">${task.TaskStatus}</span>`;
         row.appendChild(cellStatus);
+
+        const cellActions = document.createElement('td');
+        cellActions.innerHTML = `
+            <button class="btn btn-danger btn-action" onclick="deleteTask('${task.TaskID}')">
+                <i class="fas fa-trash"></i> Delete
+            </button>
+        `;
+        row.appendChild(cellActions);
 
         tableBody.appendChild(row);
     });
 }
 
-// Function to clear the TaskID input field
-function clearTaskIDInput() {
-    const taskIDInput = document.getElementById('task-id');
-    taskIDInput.value = ''; 
+// Helper function to get status badge class
+function getStatusClass(status) {
+    const statusLower = status.toLowerCase();
+    if (statusLower.includes('complete')) return 'status-completed';
+    if (statusLower.includes('progress') || statusLower.includes('ongoing')) return 'status-in-progress';
+    return 'status-pending';
 }
